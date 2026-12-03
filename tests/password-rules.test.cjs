@@ -10,6 +10,10 @@ const examples = html.slice(html.indexOf('  const EXAMPLES ='), html.indexOf('  
 const context = vm.createContext({ crypto: webcrypto });
 vm.runInContext(`${core}\nconst esc = s => s;\n${parser}\n${examples}\nthis.api = { EXAMPLES, parseRule, setState: s => S = s, sets, passes, generate };`, context);
 const { EXAMPLES, parseRule, setState, sets, passes, generate } = context.api;
+const symbols = {
+  MySQL: '#!~%^*_-+=?{}()<>|.,;',
+  'Unix User': '~`!@#$%^&*()_-+={[}]|\\:;"\'<,>.?/',
+};
 
 for (const name of ['MySQL', 'Unix User']) {
   const example = EXAMPLES.find(([label]) => label === name);
@@ -17,16 +21,17 @@ for (const name of ['MySQL', 'Unix User']) {
   const { state } = parseRule(example[1]);
   setState(state);
   const ss = sets();
+  assert.equal([...ss.find(s => s.k === 'symbol').c].sort().join(''), [...symbols[name]].sort().join(''), `${name} symbol set`);
   for (let i = 0; i < 100; i++) {
     const password = generate(ss);
     assert.ok(password, `${name} generates a password`);
-    assert.ok(!password.includes('~.'), `${name} avoids SSH escape`);
+    if (name === 'Unix User') assert.ok(!password.includes('~.'), 'Unix avoids SSH escape');
     assert.equal(password.length, 16);
     assert.match(password, /[a-z]/);
     assert.match(password, /[A-Z]/);
     assert.match(password, /[0-9]/);
-    assert.match(password, /[!#$%&*+\-= ?@_~.]/);
-    assert.match(password, name === 'MySQL' ? /^[a-zA-Z0-9!#$%&*+\-=?@_]+$/ : /^[a-zA-Z0-9!#$%&*+\-=?@_~.]+$/);
+    assert.ok([...password].some(c => symbols[name].includes(c)));
+    assert.ok([...password].every(c => /[a-zA-Z0-9]/.test(c) || symbols[name].includes(c)));
   }
 }
 
@@ -41,6 +46,8 @@ for (const password of ['~.aA1!', 'aA1!~.a', 'aA1!~.']) {
 for (const password of ['aA1!~a', 'aA1!.a', 'aA1!.~a']) {
   assert.equal(passes(password, unixSets), true, 'Unix rule allows either symbol and reversed order');
 }
+setState(parseRule('英大文字・英小文字・数字・記号をそれぞれ含める\n記号は ~ . のみ').state);
+assert.equal(passes('aA1~.', sets()), true, 'switching rules clears the SSH restriction');
 const combined = parseRule('英大文字・数字を必ず含める、~. は使用できません\n記号は ~ . のみ');
 assert.equal(combined.state.noSshEscape, true);
 assert.equal(combined.state.types.upper.must, true);
