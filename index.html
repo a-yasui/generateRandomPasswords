@@ -446,7 +446,7 @@
       symbol: { use: true, must: true, chars: "" },
     },
     minKinds: 0,
-    noAmb: false, noRepeat: false, noSeq: false, startLetter: false, edgeNoSymbol: false,
+    noAmb: false, noRepeat: false, noSeq: false, startLetter: false, edgeNoSymbol: false, noSshEscape: false,
   });
   let S = freshState();
   let quickType = "all";
@@ -500,6 +500,7 @@
     if (ss.some((s) => s.must && !kindsIn.includes(s))) return false;
     if (kindsIn.length < S.minKinds) return false;
     if (S.noRepeat && /(.)\1/.test(pw)) return false;
+    if (S.noSshEscape && pw.includes("~.")) return false;
     if (S.noSeq) for (let i = 2; i < pw.length; i++) if (isSeq(pw[i - 2], pw[i - 1], pw[i])) return false;
     if (S.startLetter && !/^[A-Za-z]/.test(pw)) return false;
     if (S.edgeNoSymbol) {
@@ -708,7 +709,9 @@
 
     const st = freshState();
     const chips = [];
-    const sentences = text.split(/[。\n]/).map((s) => s.trim()).filter(Boolean);
+    const sshEscapeRule = new RegExp(`~\\.\\s*(?:の連続)?\\s*(?:は|を|が)?\\s*${BAN}`, "g");
+    const noSshEscape = sshEscapeRule.test(text);
+    const sentences = text.replace(sshEscapeRule, "").split(/[。\n]/).map((s) => s.trim()).filter(Boolean);
 
     // 文字数
     const mins = [], maxs = [];
@@ -828,6 +831,7 @@
     else if (usedMust.length) chips.push(usedMust.map((k) => NAMES[k]).join("・") + "を必ず含む");
 
     // そのほかの条件
+    if (noSshEscape) { st.noSshEscape = true; chips.push("~. の連続なし"); }
     if (/同じ文字[^。\n]{0,12}(?:連続|続け)|(?:\d+)\s*(?:文字|回)以上[^。\n]{0,4}連続|同じ数字の連続/.test(text)) { st.noRepeat = true; chips.push("同じ文字を続けない"); }
     if (/連番|連続した(?:数字|文字|英字)|順番に並|1234|abc/i.test(text)) { st.noSeq = true; chips.push("連番なし"); }
     if (/(?:先頭|最初|1文字目|頭)[^。\n]{0,10}(?:英字|アルファベット)|(?:英字|アルファベット)で始/.test(text) ||
@@ -887,6 +891,8 @@
 
   /* ---------- 例 ---------- */
   const EXAMPLES = [
+    ["MySQL", "16文字以上32文字以下\n英大文字・英小文字・数字・記号をそれぞれ1文字以上含める\n使える記号は ! # $ % & * + - = ? @ _"],
+    ["Unix User", "16文字以上32文字以下\n英大文字・英小文字・数字・記号をそれぞれ1文字以上含める\n使える記号は ! # $ % & * + - = ? @ _ ~ .\n~. の連続は禁止"],
     ["社内システム", "パスワードルール\n直近４回使用されたパスワードと異なること\n12文字以上・32文字以下\n半角の英字・数字・記号をそれぞれ１文字以上含めること(下記参照)\n利用可能な文字\n半角の英字\na b c d e f g h i j k l m n o p q r s t u v w x y z\nA B C D E F G H I J K L M N O P Q R S T U V W X Y Z\n数字\n0 1 2 3 4 5 6 7 8 9\n記号\n! # % & + - . / : = ? [ ] _ @"],
     ["銀行", "6文字以上・8文字以下で設定してください\n半角英小文字と半角数字をそれぞれ1文字以上含めてください\n記号・英大文字は使用できません\n直近3回使用されたパスワードと異なること"],
     ["3種類以上", "8〜16文字\n英大文字・英小文字・数字・記号のうち、3種類以上を含めてください\n使える記号は次のものだけです\n! ? # $ %"],
