@@ -4,6 +4,8 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
 const html = fs.readFileSync('index.html', 'utf8');
+assert.match(html, /MySQL：<a href="https:\/\/docs\.oracle\.com\/cd\/G34755_01\/docs\.90\/SDS%20Software%20Upgrade%20Guide\/sanity-check-passwords-mysql-user-accounts\.html">/);
+assert.match(html, /Unix User：<a href="https:\/\/wmich\.edu\/arts-sciences\/technology-password-tips">/);
 const core = html.slice(html.indexOf('  const CHARS ='), html.indexOf('  /* ---------- 表示 ---------- */'));
 const parser = html.slice(html.indexOf('  const SYMBOL_NAMES ='), html.indexOf('  function renderChips'));
 const examples = html.slice(html.indexOf('  const EXAMPLES ='), html.indexOf('  EXAMPLES.forEach'));
