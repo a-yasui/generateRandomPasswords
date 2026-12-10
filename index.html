@@ -366,6 +366,7 @@
         <span class="k">種類</span>
         <select id="minKinds" aria-label="何種類以上を含めるか">
           <option value="0">チェックした種類を必ず含める</option>
+          <option value="1">1種類以上を含める</option>
           <option value="2">2種類以上を含める</option>
           <option value="3">3種類以上を含める</option>
           <option value="4">4種類すべて含める</option>
@@ -416,6 +417,7 @@
     <p>ルールの参考資料</p>
     <p>MySQL：<a href="https://docs.oracle.com/cd/G34755_01/docs.90/SDS%20Software%20Upgrade%20Guide/sanity-check-passwords-mysql-user-accounts.html">Oracle MySQL User Accounts Password</a>（特定製品向け）</p>
     <p>Unix User：<a href="https://wmich.edu/arts-sciences/technology-password-tips">Western Michigan University Password Tips</a></p>
+    <p>さくらのクラウド：<a href="https://manual.sakura.ad.jp/cloud/appliance/container-registry/">コンテナレジストリ</a> · さくらのVPS：<a href="https://secure.sakura.ad.jp/vps/servers/new/">サーバーの設定</a></p>
     <p><a href="https://p83.work/">Powered by p83.work</a> · © <a href="https://kaeru-inc.com/">Kaeru inc.</a> · <a href="https://github.com/koa-tool-public/generateRandomPasswords">GitHub</a></p>
   </footer>
 </div>
@@ -518,7 +520,9 @@
     for (let t = 0; t < 2000; t++) {
       const out = [];
       const musts = ss.filter((s) => s.must);
-      const extra = shuffle(ss.filter((s) => !s.must)).slice(0, Math.max(0, S.minKinds - musts.length));
+      // 1種類以上は、空でない文字集合から1文字以上選べば常に満たす。
+      const extra = S.minKinds > Math.max(1, musts.length)
+        ? shuffle(ss.filter((s) => !s.must)).slice(0, S.minKinds - musts.length) : [];
       [...musts, ...extra].forEach((s) => out.push(pick(s.c)));
       while (out.length < S.len) out.push(pick(pool));
       const pw = shuffle(out).join("");
@@ -637,7 +641,10 @@
     $(id).addEventListener("change", (e) => { S[id] = e.target.checked; render(); }));
 
   function syncControls() {
-    $("lenRange").value = S.len; $("lenNum").value = S.len;
+    const range = $("lenRange");
+    range.min = Math.min(128, S.min);
+    range.max = Math.max(Number(range.min), S.max);
+    range.value = S.len; $("lenNum").value = S.len;
     $("minLen").value = S.min; $("maxLen").value = S.max;
     KINDS.forEach((k) => {
       const t = S.types[k];
@@ -896,6 +903,9 @@
   const EXAMPLES = [
     ["MySQL", "16文字以上32文字以下\n英大文字・英小文字・数字・記号をそれぞれ1文字以上含める\n使える記号は # ! ~ % ^ * _ - + = ? { } ( ) < > | . , ;"],
     ["Unix User", "16文字以上32文字以下\n英大文字・英小文字・数字・記号をそれぞれ1文字以上含める\n使える記号は ~ ` ! @ # $ % ^ & * ( ) _ - + = { [ } ] | \\ : ; \" ' < , > . ? /\n~. の連続は禁止"],
+    ["さくらのVPS", "16文字以上32文字以下\n英大文字・英小文字・数字・記号をそれぞれ1文字以上含める\n使える記号は _ = + . , -\n~. の連続は禁止"],
+    ["さくらコンテナレジストリ：ユーザ名", "1〜63文字\n半角英字・半角数字・記号のうち1種類以上を含める\n使える記号は - + . @ _"],
+    ["さくらコンテナレジストリ：パスワード", "1〜63文字\n半角英字・半角数字・記号のうち1種類以上を含める\n使える記号は - . @ _ *"],
     ["社内システム", "パスワードルール\n直近４回使用されたパスワードと異なること\n12文字以上・32文字以下\n半角の英字・数字・記号をそれぞれ１文字以上含めること(下記参照)\n利用可能な文字\n半角の英字\na b c d e f g h i j k l m n o p q r s t u v w x y z\nA B C D E F G H I J K L M N O P Q R S T U V W X Y Z\n数字\n0 1 2 3 4 5 6 7 8 9\n記号\n! # % & + - . / : = ? [ ] _ @"],
     ["銀行", "6文字以上・8文字以下で設定してください\n半角英小文字と半角数字をそれぞれ1文字以上含めてください\n記号・英大文字は使用できません\n直近3回使用されたパスワードと異なること"],
     ["3種類以上", "8〜16文字\n英大文字・英小文字・数字・記号のうち、3種類以上を含めてください\n使える記号は次のものだけです\n! ? # $ %"],
