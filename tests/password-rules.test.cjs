@@ -10,8 +10,8 @@ const core = html.slice(html.indexOf('  const CHARS ='), html.indexOf('  /* ----
 const parser = html.slice(html.indexOf('  const SYMBOL_NAMES ='), html.indexOf('  function renderChips'));
 const examples = html.slice(html.indexOf('  const EXAMPLES ='), html.indexOf('  EXAMPLES.forEach'));
 const context = vm.createContext({ crypto: webcrypto });
-vm.runInContext(`${core}\nconst esc = s => s;\n${parser}\n${examples}\nthis.api = { EXAMPLES, parseRule, setState: s => S = s, sets, passes, generate };`, context);
-const { EXAMPLES, parseRule, setState, sets, passes, generate } = context.api;
+vm.runInContext(`${core}\nconst esc = s => s;\n${parser}\n${examples}\nthis.api = { EXAMPLES, parseRule, setState: s => S = s, sets, problem, passes, generate };`, context);
+const { EXAMPLES, parseRule, setState, sets, problem, passes, generate } = context.api;
 const symbols = {
   MySQL: '#!~%^*_-+=?{}()<>|.,;',
   'Unix User': '~`!@#$%^&*()_-+={[}]|\\:;"\'<,>.?/',
@@ -56,4 +56,47 @@ assert.equal(combined.state.types.upper.must, true);
 assert.equal(combined.state.types.digit.must, true);
 assert.ok(combined.state.types.symbol.chars.includes('~'));
 assert.ok(combined.state.types.symbol.chars.includes('.'));
+
+const sakura = [
+  { name: 'さくらのVPS', min: 16, max: 32, symbols: '_=+.,-', allRequired: true },
+  { name: 'さくらコンテナレジストリ：ユーザ名', min: 1, max: 63, symbols: '-+.@_', allRequired: false },
+  { name: 'さくらコンテナレジストリ：パスワード', min: 1, max: 63, symbols: '-.@_*', allRequired: false },
+];
+for (const { name, min, max, symbols, allRequired } of sakura) {
+  const example = EXAMPLES.find(([label]) => label === name);
+  assert.ok(example, name);
+  const { state } = parseRule(example[1]);
+  assert.equal(state.min, min);
+  assert.equal(state.max, max);
+  assert.equal(state.len, 16);
+  assert.equal(state.noSshEscape, allRequired);
+  assert.equal(state.minKinds, allRequired ? 0 : 1);
+  setState(state);
+  const ss = sets();
+  assert.equal(ss.length, 4);
+  assert.ok(ss.every(s => s.must === allRequired));
+  assert.equal(ss.find(s => s.k === 'symbol').c, symbols);
+
+  for (const len of [min - 1, max + 1]) {
+    state.len = len;
+    assert.match(problem(ss), /文字の範囲/);
+  }
+  for (const len of [min, 16, max]) {
+    state.len = len;
+    assert.equal(problem(ss), '');
+    for (let i = 0; i < 100; i++) {
+      const value = generate(ss);
+      assert.equal(value?.length, len, name);
+      assert.ok([...value].every(c => /[a-zA-Z0-9]/.test(c) || symbols.includes(c)), name);
+      if (allRequired) {
+        assert.match(value, /[a-z]/);
+        assert.match(value, /[A-Z]/);
+        assert.match(value, /[0-9]/);
+        assert.ok([...value].some(c => symbols.includes(c)));
+        assert.ok(!value.includes('~.'));
+      }
+    }
+  }
+}
+
 console.log('Password presets passed');
